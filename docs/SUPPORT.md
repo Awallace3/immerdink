@@ -44,7 +44,8 @@ Ask for it in C with `imd_device_info(handle, &info)` and `imd_plan_info(plan, &
 | H100, H200 | 9.0 | 132 | 50 MiB (H200: assumed, not read from a card) | with an sm_90 build (the cluster jobs, `CMAKE_CUDA_ARCHITECTURES=90`): code `native`, 110 kernels checked (observed on both cards, R1 2026-10-19, which then reported status `approximate` because no H100 row existed); with the default build (arch 89): `recompiled`, or `unsupported` (CUDA error 222) if the driver is older than the CUDA toolkit that built the library (expected, not observed) | H100: `native` by the rule (exact row, native code; not yet observed; "native" covers the K4 costs only, the performance calibration is still the sm89 one); H200: `approximate` (same table set, matched by architecture) | `mma.sync`; Hopper's `wgmma` is the subject of issues 16, 17 and 22 | `sm90` (K4 costs fitted on an H100, issue 20; performance calibration `default` until issue 23) |
 | RTX PRO 6000 (Blackwell) | 12.0 | 188 | 128 MiB | as for Hopper | `approximate` (`default`) | `mma.sync`: ptxas 13.4.92 rejects integer `wgmma` / `tcgen05` for sm_120a (checked 2026-10-12) | `default` until issue 24 |
 | RTX 5090 (not measured; synthetic profile) | 12.0 | 170 | 96 MiB | not run | `approximate` (`default`; `arch` once an sm_120 row exists) | `mma.sync` | `default` |
-| A100, RTX 3090 and other sm_80 / sm_86 cards (not measured) | 8.x | varies | | `unsupported` (the default build's PTX is for architecture 89, which an older card cannot compile); `compatible` if sm_80 machine code is built (the release build), `recompiled` if PTX of architecture 80 is | `approximate` (`generation`: the sm89 row) | `mma.sync` | `generation` |
+| RTX 3090 | 8.6 | 82 | 6 MiB | `unsupported` (the default build's PTX is for architecture 89, which an older card cannot compile); with an sm_86 build (`CMAKE_CUDA_ARCHITECTURES=86`): `approximate`, code `native`, 113 kernels checked (observed 2026-12-05 at b12307d; all 238 GPU tests pass) | `approximate` (`generation`: the sm89 row; sm_80 machine code, `compatible`) | `mma.sync` | `generation` |
+| A100 and other sm_80 / sm_86 cards (not measured) | 8.x | varies | | `unsupported` (the default build's PTX is for architecture 89, which an older card cannot compile); `compatible` if sm_80 machine code is built (the release build), `recompiled` if PTX of architecture 80 is | `approximate` (`generation`: the sm89 row) | `mma.sync` | `generation` |
 | anything below compute capability 8.0 | | | | `unsupported` | `unsupported` | - | - |
 
 "Release build" is `-DIMMERDINK_CUDA_ARCHS="80-real;89;90-real;120-real"`: machine code for each
@@ -69,12 +70,22 @@ record whose own timing spread was above the limit, so read it as a hint).
 | H100 | 1.35* vs 2.46* (0.55×) | 6.66* vs 14.1* (0.47×) | 13.9* vs 40.9* (0.34×) | 28* vs 48* (0.58×) | 42.8 vs 50 (0.86×) | 54.4* vs 45.6* (1.19×) | between 4096³ and 8192³ (only the 8192³ point is above 1, and noisy) |
 | H200 | 1.36* vs 2.51* (0.54×) | 6.72* vs 14.3* (0.47×) | 14.3* vs 41.1* (0.35×) | 28.1 vs 48.7 (0.58×) | 43 vs 50* (0.86×) | 53.1* vs 46.8* (1.13×) | as H100 |
 | RTX PRO 6000 | 1.79* vs 0.495* (3.61×) | 8.37* vs 1.06* (7.93×) | 20.7* vs 1.43* (14.5×) | 30.8 vs 1.58 (19.5×) | 44 vs 1.58 (27.8×) | 50.5* vs 1.58* (31.9×) | none: faster at every size measured (its FP64 rate is about 1.6 TFLOPS) |
-| RTX 4090 | not in the issue 11 runs | | | | | | not measured here; its datasheet FP64 rate is 1/64 of its FP32 rate (about 1.3 TFLOPS), as low as the RTX PRO 6000's, so expect none |
+| RTX 3090 | 1.09* vs 0.377* (2.9×) | 3.04 vs 0.417 (7.3×) | 7.26* vs 0.484* (15×) | 11.6* vs 0.54* (21.6×) | 12.9* vs 0.541* (23.9×) | 14.2* vs 0.54* (26.3×) | none: faster at every size measured (its FP64 rate is about 0.54 TFLOPS) |
+| RTX 4090 | 1.56 vs – | 5.76 vs – | 13.2 vs – | 22.9 vs – | 32 vs – | 37.1 vs – | DGEMM not measured in this repository; its datasheet FP64 rate is 1/64 of its FP32 rate (about 1.3 TFLOPS), as low as the RTX PRO 6000's, so expect none |
 
-Each cell is "immerdink vs cuBLAS DGEMM (ratio)". Rows for cards other than the three above are
-"not measured". Cross-card comparisons are not made: each card is different hardware.
+Each cell is "immerdink vs cuBLAS DGEMM (ratio)". Rows for cards not listed are "not measured".
+The RTX 3090 row is from a different run than the issue 11 rows: `bench/run_metrics.sh` with
+`SWEEPS="imd compare"` on a desktop RTX 3090 (sm_86 build, commit b12307d, 2026-12-05; results kept
+outside the repository in `immerdink-cachy-results/20261205-rtx3090`). The display was stopped and
+persistence mode on, but the clocks were not locked: the card held its 350 W power cap at about
+1515 MHz, which is why most records are marked `*`. The RTX 4090 row is immerdink alone, from an older
+build (commit 197cd0f, 2026-10-04; [NOTES-D4.md](NOTES-D4.md) §5): the comparison campaigns that
+timed its DGEMM are kept outside this repository. Cross-card comparisons are not made: each card is different hardware.
 On Hopper the best other emulator (mostly cuBLAS's own FP64 emulation) is faster than immerdink
 today in 12 of 17 benchmark cases (tracking issue 14); closing that gap is the point of issues 16 to 22.
+On the RTX 3090 immerdink was faster than cuBLAS's FP64 emulation in all 17 cases (1.1–1.9×, both at
+DGEMM-level accuracy), and cuTENSOR's INT8 emulation did not engage: its output was bit-identical to
+native FP64 in every case.
 
 ## Limits new K4 configurations must fit
 
