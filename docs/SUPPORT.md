@@ -112,6 +112,13 @@ repeats the 2026-12-05 run within 2–5 % at every case. The INT8 GEMM phase (K4
 marks) runs at 224–275 INT8 TOPS in the large cases, 68–84 % of the card's dense INT8 peak at 1950 MHz
 (82 SMs × 2048 ops per clock); it is 52–87 % of the call, more at larger N.
 
+With the clocks locked at 1470 MHz (`sudo nvidia-smi -lgc 1470,1470`, the value the clock check
+recommends: just below where the card reaches its power cap), the same four large cases at N = 3, 4,
+8, 14 repeat with a spread of at most 0.8 % and no `*`. Throughput is 0–18 % lower than unlocked: the
+short calls at small N, which unlocked run mostly at the 1950 MHz boost, lose the most, and sq8192 loses
+0–3 % (59.2 / 46.7 / 25.4 / 14.9 TFLOPS-eq). K4 then runs at 228–240 INT8 TOPS on the squares
+and t_cc, 92–97 % of the 247 TOPS peak at that clock, and 206–208 on r_lowk (k = 1024).
+
 ## Limits new K4 configurations must fit
 
 * At most **4 K4 configurations** (`IMD_K4_CONFIG_COUNT`), and each one's launch parameters must fit the
